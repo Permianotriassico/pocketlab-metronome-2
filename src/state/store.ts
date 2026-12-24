@@ -181,6 +181,13 @@ export const actions = {
   },
 
   // ---------- 节奏型 ----------
+  /** 从直拍的节拍模式切过来时，带入节奏型自己的 Swing，否则摇摆节奏型会变成直拍。速度不变。 */
+  setMode(mode: TimelineSettings['mode']): void {
+    const t = state.settings.timeline;
+    const g = t.groove;
+    const adopt = mode === 'groove' && t.mode !== 'groove' && t.swing === 50 && g.defaultSwing > 50 && g.swingTarget !== 'none';
+    timeline({ mode, ...(adopt ? { swing: g.defaultSwing, swingGrid: g.swingTarget as '8th' | '16th' } : {}) });
+  },
   selectGroove(g: GroovePreset): void {
     if (g.defaultSwing > 50) lastSwing = g.defaultSwing;
     timeline({

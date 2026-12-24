@@ -159,7 +159,7 @@ export function App() {
           <Segmented
             label="模式"
             value={mode}
-            onChange={(m) => actions.timeline({ mode: m })}
+            onChange={actions.setMode}
             options={[{ value: 'click', label: '节拍' }, { value: 'groove', label: '节奏型' }]}
             className="w-44"
           />
