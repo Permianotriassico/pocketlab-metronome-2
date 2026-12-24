@@ -4,7 +4,7 @@ export interface TrainerState {
   bpm: number;
   /** 上一次变速（或开始）时的进度：小节数或秒数 */
   anchor: number;
-  /** 已在目标速度停留满一个周期 */
+  /** 已在目标速度停留满一个周期（仅“到达后停止”） */
   finished: boolean;
 }
 
@@ -31,6 +31,7 @@ export function trainerTick(cfg: TrainerConfig, state: TrainerState, now: number
   return {
     bpm: Math.round(bpm * 10) / 10,
     anchor: state.anchor + periods * period,
-    finished: periods > needed,
+    // “到达后保持”永不结束，之后调高目标还能继续变速
+    finished: cfg.onReach === 'stop' && periods > needed,
   };
 }

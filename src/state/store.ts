@@ -27,6 +27,8 @@ export interface AppState {
   visualFlash: boolean;
   playing: boolean;
   tapCount: number;
+  /** 声音被系统打断，等待用户触摸恢复 */
+  interrupted: boolean;
 }
 
 const STORAGE_KEY = 'plm2.state';
@@ -49,6 +51,7 @@ function load(): AppState {
     visualFlash: raw.visualFlash === true,
     playing: false,
     tapCount: 0,
+    interrupted: false,
   };
 }
 
@@ -62,7 +65,7 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
 function save(): void {
   clearTimeout(saveTimer);
-  const { playing: _p, tapCount: _t, ...rest } = state;
+  const { playing: _p, tapCount: _t, interrupted: _i, ...rest } = state;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
   } catch {
@@ -70,10 +73,10 @@ function save(): void {
   }
 }
 
-function set(patch: Partial<AppState>): void {
+function set(patch: Partial<AppState>, restartTrainer = false): void {
   const prev = state;
   state = { ...state, ...patch };
-  if (state.settings !== prev.settings) engine.update(state.settings);
+  if (state.settings !== prev.settings) engine.update(state.settings, restartTrainer);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, 400);
   listeners.forEach((l) => l());
@@ -82,6 +85,7 @@ function set(patch: Partial<AppState>): void {
 export const engine = new MetronomeEngine(state.settings, {
   onPlayingChange: (playing) => set({ playing }),
   onBpm: (bpm) => timeline({ bpm }),
+  onInterrupted: (interrupted) => set({ interrupted }),
 });
 
 window.addEventListener('pagehide', save);
@@ -167,16 +171,16 @@ export const actions = {
     const on = !state.settings.timeline.rideOverlay;
     timeline({ rideOverlay: on, ...(on ? { offbeatShift: false } : {}) });
   },
-  /** 首屏 2&4 开关：两种模式下含义一致，都是"只剩 2、4 拍踩镲" */
+  /** 首屏 2&4 开关：只剩 2、4 拍踩镲。临时切换，保留当前速度与 Swing */
   toggleTwoFour(): void {
     const t = state.settings.timeline;
     if (t.mode === 'click') {
       actions.applyTemplate(matchTemplate(t) === 'two-four' ? 'standard' : 'two-four');
     } else if (t.groove.id === 'two-four-hat') {
-      actions.selectGroove(grooveBeforeTwoFour ?? GROOVES[0]);
+      timeline({ groove: grooveBeforeTwoFour ?? GROOVES[0] });
     } else {
       grooveBeforeTwoFour = t.groove;
-      actions.selectGroove(GROOVES.find((g) => g.id === 'two-four-hat')!);
+      timeline({ groove: GROOVES.find((g) => g.id === 'two-four-hat')! });
     }
   },
 
@@ -241,10 +245,10 @@ export const actions = {
 
   // ---------- 预设 ----------
   loadBuiltin(p: BuiltinPreset): void {
-    set({ settings: builtinSettings(p, state.settings), activePreset: p.id });
+    set({ settings: builtinSettings(p, state.settings), activePreset: p.id }, true);
   },
   loadPreset(p: PracticePreset): void {
-    set({ settings: { ...p.settings, masterVolume: state.settings.masterVolume }, activePreset: p.id });
+    set({ settings: { ...p.settings, masterVolume: state.settings.masterVolume }, activePreset: p.id }, true);
   },
   savePreset(name: string): void {
     const p: PracticePreset = { id: newId(), name, settings: toPresetSettings(state.settings) };

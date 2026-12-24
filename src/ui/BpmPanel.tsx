@@ -39,7 +39,7 @@ export function GapReadout({ large }: { large?: boolean }) {
 /** 等宽字体的小数点占整格，收紧两侧间距。 */
 export function BpmText({ bpm }: { bpm: number }) {
   const [whole, decimal] = String(bpm).split('.');
-  return decimal ? <>{whole}<span className="mx-[-0.17em]">.</span>{decimal}</> : <>{whole}</>;
+  return decimal ? <>{whole}<span className="mr-[-0.3em] ml-[-0.04em]">.</span>{decimal}</> : <>{whole}</>;
 }
 
 export function BpmReadout() {
@@ -85,7 +85,7 @@ export function BpmReadout() {
             if (e.key === 'Enter') commit();
             if (e.key === 'Escape') setDraft(null);
           }}
-          className="num w-[3.4ch] rounded-md bg-[#0e0f10] text-center text-[clamp(4rem,21vw,5.75rem)] leading-none font-bold text-amber outline-none placeholder:text-dim/40 lg:text-[7.5rem]"
+          className="num h-[clamp(4rem,21vw,5.75rem)] w-[5.4ch] rounded-md bg-[#0e0f10] text-center text-[clamp(2.75rem,15vw,4.25rem)] leading-none font-bold text-amber outline-none placeholder:text-dim/40 lg:h-[7.5rem] lg:text-[5.5rem]"
         />
       )}
       <div className="pb-2 text-right text-dim">

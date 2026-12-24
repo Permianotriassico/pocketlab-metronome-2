@@ -10,12 +10,14 @@ export interface Playhead {
   beat: number;
   beatsInBar: number;
   step: number;
-  patternBar: number;
+  /** 步进矩阵应当显示到哪一步；盲打时冻结，翻页不会泄露小节线 */
+  viewStep: number;
   bar: number;
   /** 最近一次击发的拍，以及递增的计数（用来重启动画） */
   hitBeat: number;
   hitCount: number;
-  hitState: BeatState;
+  /** 当前拍自身的状态，与是否击发无关 */
+  beatState: BeatState;
   /** 当前拍处于静音（小节静音或随机丢拍） */
   silent: boolean;
   gap: GapStatus | null;
@@ -25,8 +27,8 @@ export interface Playhead {
 }
 
 const IDLE: Playhead = {
-  running: false, beat: -1, beatsInBar: 0, step: -1, patternBar: 0, bar: -1, hitBeat: -1, hitCount: 0,
-  hitState: 'mute', silent: false, gap: null, key: '', flashCount: 0, flashKind: 'normal',
+  running: false, beat: -1, beatsInBar: 0, step: -1, viewStep: -1, bar: -1, hitBeat: -1, hitCount: 0,
+  beatState: 'mute', silent: false, gap: null, key: '', flashCount: 0, flashKind: 'normal',
 };
 
 let head = IDLE;
@@ -49,8 +51,9 @@ function reduce(h: Playhead, e: ScheduledEvent): Playhead {
     beat: dark ? -1 : e.beatIndex,
     beatsInBar: e.beatsInBar,
     step: dark ? -1 : e.step,
-    patternBar: e.patternBar,
-    bar: e.barIndex,
+    viewStep: dark ? h.viewStep : e.step,
+    bar: dark ? h.bar : e.barIndex,
+    beatState: onBeat ? e.state : h.beatState,
     silent,
     gap: e.gap,
     key: e.key,
@@ -58,7 +61,6 @@ function reduce(h: Playhead, e: ScheduledEvent): Playhead {
   if (isHit) {
     next.hitBeat = e.beatIndex;
     next.hitCount = h.hitCount + 1;
-    next.hitState = e.state;
   }
   const flashes = onBeat ? isHit || timeline.mode === 'groove' : timeline.offbeatShift && isHit;
   if (flashes && !dark) {

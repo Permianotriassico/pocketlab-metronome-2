@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { groupingsFor, isCompound } from '../../engine/meter';
 import { TRACK_IDS, type Denominator, type GroovePreset } from '../../engine/types';
 import { GROOVE_CATEGORIES, GROOVES, meterLabel } from '../../groove/library';
@@ -65,6 +66,7 @@ function MeterPanel() {
 
 function GrooveItem({ g, onDelete }: { g: GroovePreset; onDelete?: () => void }) {
   const active = useApp((s) => s.settings.timeline.groove.id === g.id);
+  const [confirm, setConfirm] = useState(false);
   return (
     <div className={cx('flex items-stretch rounded-md', active && 'bg-key ring-1 ring-amber/70 ring-inset')}>
       <button type="button" onClick={() => actions.selectGroove(g)} aria-pressed={active} className="min-w-0 flex-1 px-3 py-2.5 text-left">
@@ -75,7 +77,15 @@ function GrooveItem({ g, onDelete }: { g: GroovePreset; onDelete?: () => void })
         <span className="mt-0.5 block text-xs leading-relaxed text-dim">{g.description}</span>
       </button>
       {onDelete && (
-        <button type="button" onClick={onDelete} aria-label={`删除 ${g.name}`} className="px-3 text-sm text-alarm">删除</button>
+        <button
+          type="button"
+          onClick={() => (confirm ? onDelete() : setConfirm(true))}
+          onBlur={() => setConfirm(false)}
+          aria-label={confirm ? `确认删除 ${g.name}` : `删除 ${g.name}`}
+          className="shrink-0 px-3 text-sm text-alarm"
+        >
+          {confirm ? '再点一次删除' : '删除'}
+        </button>
       )}
     </div>
   );
@@ -86,7 +96,8 @@ function GroovePanel() {
   const mix = useApp((s) => s.settings.mix);
   const customs = useApp((s) => s.customGrooves);
   const lock = useApp((s) => s.bpmLock);
-  const modified = JSON.stringify(findGroove(groove.id)?.tracks) !== JSON.stringify(groove.tracks);
+  const source = findGroove(groove.id);
+  const modified = source && JSON.stringify(source.tracks) !== JSON.stringify(groove.tracks);
   return (
     <>
       <Section title="当前节奏型">
@@ -98,7 +109,7 @@ function GroovePanel() {
           onToggle={() => actions.toggleTrack('kick')}
         />
         <NameForm button="另存为我的节奏型" placeholder={`${groove.name} 改`} onSubmit={actions.saveGroove}>
-          {modified && findGroove(groove.id) && <Key onClick={actions.revertGroove}>还原改动</Key>}
+          {modified && <Key onClick={actions.revertGroove}>还原改动</Key>}
         </NameForm>
       </Section>
       {customs.length > 0 && (

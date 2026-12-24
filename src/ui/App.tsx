@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { actions, useApp } from '../state/store';
 import { BeatGrid, TemplateRow } from './BeatGrid';
 import { BpmControls, BpmReadout, QuickRow } from './BpmPanel';
@@ -29,6 +29,10 @@ function useShortcuts(closeFocus: () => void) {
       const el = e.target as HTMLElement;
       const typing = el instanceof HTMLInputElement && el.type !== 'range';
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+      // 用键盘走到滑块或开关上时，方向键和空格归控件自己用
+      const vertical = e.code === 'ArrowUp' || e.code === 'ArrowDown';
+      if (vertical && el instanceof HTMLInputElement) return;
+      if (e.code === 'Space' && el.role === 'switch') return;
       const nudge = e.shiftKey ? 5 : 1;
       switch (e.code) {
         case 'Space':
@@ -56,7 +60,7 @@ function useShortcuts(closeFocus: () => void) {
     };
     // 焦点在按钮上时，空格松开会再触发一次点击，这里拦下
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && e.target instanceof HTMLButtonElement) e.preventDefault();
+      if (e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target.role !== 'switch') e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
@@ -111,20 +115,35 @@ export function App() {
   const wide = useWide();
   const [tab, setTab] = useState<Tab | null>(null);
   const [focus, setFocus] = useState(false);
+  const focusKey = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const interrupted = useApp((s) => s.interrupted);
   const closeFocus = useCallback(() => setFocus(false), []);
   useShortcuts(closeFocus);
   useEffect(() => {
     if (playing) followPlayback();
   }, [playing]);
+  // 关闭专注视图后焦点回到入口按钮；打开面板后焦点进入面板
+  useEffect(() => {
+    if (!focus) return;
+    return () => focusKey.current?.focus({ preventScroll: true });
+  }, [focus]);
+  useEffect(() => {
+    if (!wide && tab) panelRef.current?.focus({ preventScroll: true });
+  }, [wide, tab]);
+  const closePanel = () => {
+    document.getElementById(`tab-${tab}`)?.focus({ preventScroll: true });
+    setTab(null);
+  };
 
   const openTab = tab ?? (wide ? 'rhythm' : null);
   const current = TABS.find((t) => t.id === openTab);
   const panel = current && (
-    <div className="flex h-full flex-col bg-panel">
+    <div ref={panelRef} tabIndex={-1} role="region" aria-label={`${current.label}面板`} className="flex h-full flex-col bg-panel outline-none">
       {!wide && (
         <div className="flex shrink-0 items-center justify-between border-b border-line/60 px-4 py-1.5">
           <span className="text-sm text-dim">{current.label}</span>
-          <Key className="!min-h-9" onClick={() => setTab(null)}>收起</Key>
+          <Key className="!min-h-9" onClick={closePanel}>收起</Key>
         </div>
       )}
       <div key={current.id} className="scroll-quiet min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
@@ -138,6 +157,7 @@ export function App() {
       {TABS.map((t) => (
         <button
           key={t.id}
+          id={`tab-${t.id}`}
           type="button"
           aria-pressed={openTab === t.id}
           onClick={() => setTab(openTab === t.id && !wide ? null : t.id)}
@@ -154,7 +174,7 @@ export function App() {
 
   return (
     <div className="mx-auto flex h-dvh max-w-[90rem] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
-      <div className="flex min-w-0 flex-1 flex-col pb-[env(safe-area-inset-bottom)] short:grid short:grid-cols-2 short:grid-rows-[auto_1fr_auto_auto] lg:px-10 lg:py-6">
+      <div inert={focus} className="flex min-w-0 flex-1 flex-col pb-[env(safe-area-inset-bottom)] short:grid short:grid-cols-2 short:grid-rows-[auto_1fr_auto_auto] lg:px-10 lg:py-6">
         <header className="flex shrink-0 items-center gap-2 px-4 pt-2">
           <Segmented
             label="模式"
@@ -164,13 +184,13 @@ export function App() {
             className="w-44"
           />
           <h1 className="hidden flex-1 text-center text-sm text-dim lg:block">PocketLab Metronome</h1>
-          <Key className="ml-auto !min-h-11" onClick={() => setFocus(true)}>专注</Key>
+          <Key ref={focusKey} className="ml-auto !min-h-11" onClick={() => setFocus(true)}>专注</Key>
         </header>
         <div className="shrink-0 px-4 pt-1">
           <BpmReadout />
         </div>
         <main className="relative min-h-0 flex-1 short:col-start-2 short:row-span-4 short:row-start-1">
-          <div className="scroll-quiet flex h-full flex-col gap-1.5 overflow-y-auto px-4 pt-1.5 pb-1 lg:gap-4">
+          <div inert={!wide && !!panel} className="scroll-quiet flex h-full flex-col gap-1.5 overflow-y-auto px-4 pt-1.5 pb-1 lg:gap-4">
             <BpmControls />
             <QuickRow />
             {mode === 'click' ? <TemplateRow /> : <GrooveHeader onOpen={() => setTab('rhythm')} />}
@@ -184,13 +204,18 @@ export function App() {
         {!wide && tabs}
       </div>
       {wide && (
-        <aside className="my-6 mr-10 flex w-[26rem] shrink-0 flex-col overflow-hidden rounded-lg bg-panel">
+        <aside inert={focus} className="my-6 mr-10 flex w-[26rem] shrink-0 flex-col overflow-hidden rounded-lg bg-panel">
           {tabs}
           <div className="min-h-0 flex-1">{panel}</div>
         </aside>
       )}
       {focus && <FocusView onClose={closeFocus} />}
       <FlashOverlay />
+      {interrupted && (
+        <div role="status" className="pointer-events-none fixed inset-x-4 top-[max(1rem,env(safe-area-inset-top))] z-50 rounded-md bg-alarm px-4 py-3 text-center text-sm font-semibold text-black">
+          声音被系统打断，轻触屏幕恢复
+        </div>
+      )}
     </div>
   );
 }

@@ -34,7 +34,9 @@ function playKit(ctx: BaseAudioContext, out: AudioNode, t: number, kit: KitId, h
     case 'mechanical':
       return v.mechanical(ctx, out, t, level, { accent: 1.12, normal: 1, offbeat: 0.86, sub: 0.78 }[role], role === 'accent');
     case 'jazz':
-      if (role === 'offbeat' || role === 'sub') return v.ride(ctx, out, t, Math.min(0.5, level * 0.55));
+      // 反拍是 Ride 跳音，三连音与十六分是轻边击，两层同时开也分得清
+      if (role === 'offbeat') return v.ride(ctx, out, t, Math.min(0.5, level * 0.55));
+      if (role === 'sub') return v.rimshot(ctx, out, t, level * 0.3);
       return h.backbeat ? v.hihat(ctx, out, t, level) : v.ride(ctx, out, t, level);
   }
 }
@@ -51,7 +53,7 @@ export function playHits(ctx: BaseAudioContext, out: AudioNode, t: number, hits:
       VOICES[h.track](ctx, g, t, h.level);
     } else {
       // 叠加 Ride 时，爵士套鼓自己的 Ride 让位，避免同一时刻响两遍
-      const rideHit = kit === 'jazz' && (h.role === 'sub' || h.role === 'offbeat' || !h.backbeat);
+      const rideHit = kit === 'jazz' && h.role !== 'sub' && (h.role === 'offbeat' || !h.backbeat);
       if (ride && rideHit) continue;
       playKit(ctx, out, t, kit, h);
     }

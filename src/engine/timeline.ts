@@ -104,23 +104,33 @@ export class Timeline {
     this.pending = null;
   }
 
-  /** now 用于在改速度时保持当前相位。 */
-  update(next: TimelineSettings, now: number): void {
+  /**
+   * now 用于在改速度时保持当前相位。
+   * restartTrainer：载入预设时让变速训练从新的起始速度重新开始。
+   */
+  update(next: TimelineSettings, now: number, restartTrainer = false): void {
     if (!this.running) {
       this.active = next;
       this.pending = null;
       return;
     }
+    const { unit, every } = this.active.trainer;
     if (structureKey(next) === structureKey(this.active)) {
       this.pending = null;
       this.changeTempo(next.bpm, now);
       this.active = next;
-      return;
+    } else {
+      // 旧节奏型播完本小节；混音、Gap、训练器等非结构参数先行生效
+      this.pending = next;
+      const { mode, meter, beats, groove, bpm, swing, swingGrid, sparseBars, rideOverlay, offbeatShift, layers } = this.active;
+      this.active = { ...next, mode, meter, beats, groove, bpm, swing, swingGrid, sparseBars, rideOverlay, offbeatShift, layers };
     }
-    // 旧节奏型播完本小节；混音、Gap、训练器等非结构参数先行生效
-    this.pending = next;
-    const { mode, meter, beats, groove, bpm, swing, swingGrid, sparseBars, rideOverlay, offbeatShift, layers } = this.active;
-    this.active = { ...next, mode, meter, beats, groove, bpm, swing, swingGrid, sparseBars, rideOverlay, offbeatShift, layers };
+    if (restartTrainer) {
+      this.trainer = null;
+    } else if (this.trainer && (unit !== next.trainer.unit || every !== next.trainer.every)) {
+      // 旧进度在新周期或新单位下没有意义：保持当前速度，重新计一个周期
+      this.trainer = trainerRebase(this.trainer.bpm, this.trainerProgress());
+    }
   }
 
   /** 产出 horizon 之前的全部事件，并推进游标。 */
@@ -134,7 +144,10 @@ export class Timeline {
       const time = this.cursorTime + (phase - this.cursorPhase) * dur;
       if (time >= horizon) break;
       if (now - time > RESYNC_THRESHOLD) {
-        this.cursorTime += now + RESYNC_LEAD - time;
+        const shift = now + RESYNC_LEAD - time;
+        this.cursorTime += shift;
+        // 卡住的时间没有在练，不计入按秒变速的进度
+        this.trainerTime += shift;
         continue;
       }
       this.cursorTime = time;

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { meterLabel } from '../groove/library';
 import { grooveCells } from '../engine/meter';
 import { actions, useApp } from '../state/store';
@@ -22,10 +22,16 @@ export function FocusView({ onClose }: { onClose: () => void }) {
   const beat = usePlayhead((h) => h.beat);
   const silent = usePlayhead((h) => h.silent);
   const hit = usePlayhead((h) => (h.hitBeat === h.beat ? h.hitCount : 0));
-  const state = usePlayhead((h) => h.hitState);
+  const state = usePlayhead((h) => h.beatState);
   const live = usePlayhead((h) => h.beatsInBar);
   const count = live || (t.mode === 'click' ? t.meter.numerator : grooveCells(t.groove).length);
-  const color = silent ? 'var(--color-alarm)' : beat === 0 || state === 'accent' ? 'var(--color-amber)' : 'var(--color-jade)';
+  const accent = state === 'accent' || (t.mode === 'groove' && beat === 0);
+  const color = silent
+    ? 'var(--color-alarm)'
+    : state === 'mute' ? 'var(--color-dim)' : accent ? 'var(--color-amber)' : 'var(--color-jade)';
+  const ring = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => ring.current?.focus({ preventScroll: true }), []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -43,12 +49,13 @@ export function FocusView({ onClose }: { onClose: () => void }) {
 
   const pad = count > 1 ? 0.012 : 0.0005;
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-black p-[max(1rem,env(safe-area-inset-top))_max(1rem,env(safe-area-inset-right))_max(1rem,env(safe-area-inset-bottom))_max(1rem,env(safe-area-inset-left))]" role="dialog" aria-label="专注视图">
+    <div className="fixed inset-0 z-40 flex flex-col bg-black p-[max(1rem,env(safe-area-inset-top))_max(1rem,env(safe-area-inset-right))_max(1rem,env(safe-area-inset-bottom))_max(1rem,env(safe-area-inset-left))]" role="dialog" aria-modal="true" aria-label="专注视图">
       <div className="flex items-start justify-between">
         <GapReadout large />
         <Key onClick={onClose} className="!min-h-12 px-5">退出</Key>
       </div>
       <button
+        ref={ring}
         type="button"
         onClick={actions.togglePlay}
         aria-label={playing ? '停止' : '开始'}
@@ -61,8 +68,7 @@ export function FocusView({ onClose }: { onClose: () => void }) {
               d={arc(i / count + pad, (i + 1) / count - pad)}
               fill="none"
               strokeWidth={i === beat ? 7 : 5}
-              stroke={i <= beat ? color : '#2b2d30'}
-              opacity={i < beat ? 0.55 : 1}
+              stroke={i === beat ? color : i < beat ? '#5c5f63' : '#2b2d30'}
             />
           ))}
           {hit > 0 && <circle key={hit} className="hit" cx="50" cy="50" r="38" fill={color} opacity="0" style={{ animationDuration: '180ms' }} />}

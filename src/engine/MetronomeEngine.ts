@@ -19,6 +19,8 @@ export interface EngineCallbacks {
   onPlayingChange(playing: boolean): void;
   /** 变速训练器改变了速度 */
   onBpm(bpm: number): void;
+  /** 声音被系统打断且无法自动恢复，需要用户触摸屏幕 */
+  onInterrupted(interrupted: boolean): void;
 }
 
 export class MetronomeEngine {
@@ -32,6 +34,7 @@ export class MetronomeEngine {
   private timeline: Timeline;
   private queue: ScheduledEvent[] = [];
   private startRequested = false;
+  private interrupted = false;
   private settings: EngineSettings;
   private callbacks: EngineCallbacks;
   playing = false;
@@ -77,13 +80,16 @@ export class MetronomeEngine {
       setTimeout(() => bus.disconnect(), 800);
     }
     this.syncWakeLock();
+    this.checkInterrupted();
     this.callbacks.onPlayingChange(false);
   }
 
-  update(next: EngineSettings): void {
+  update(next: EngineSettings, restartTrainer = false): void {
     const prev = this.settings;
     this.settings = next;
-    if (next.timeline !== prev.timeline) this.timeline.update(next.timeline, this.ctx?.currentTime ?? 0);
+    if (next.timeline !== prev.timeline || restartTrainer) {
+      this.timeline.update(next.timeline, this.ctx?.currentTime ?? 0, restartTrainer);
+    }
     if (this.ctx && this.master && next.masterVolume !== prev.masterVolume) {
       this.master.gain.setTargetAtTime(next.masterVolume, this.ctx.currentTime, 0.015);
     }
@@ -134,7 +140,8 @@ export class MetronomeEngine {
       silent.start();
       this.ctx = ctx;
       this.master = master;
-      this.drone = new Drone(ctx, limiter);
+      this.drone = new Drone(ctx, master);
+      ctx.addEventListener('statechange', this.handleStateChange);
     }
     if (this.ctx.state !== 'running') void this.ctx.resume().then(this.pump, () => {});
     return this.ctx;
@@ -165,15 +172,35 @@ export class MetronomeEngine {
     this.wakeLock.set(this.playing || this.settings.drone.enabled);
   }
 
+  private get stalled(): boolean {
+    return (this.playing || this.settings.drone.enabled) && this.ctx !== null && this.ctx.state !== 'running';
+  }
+
   private recover = (): void => {
-    if ((this.playing || this.settings.drone.enabled) && this.ctx && this.ctx.state !== 'running') {
-      void this.ctx.resume().then(this.pump, () => {});
+    if (this.stalled) void this.ctx!.resume().then(this.pump, () => {});
+  };
+
+  /** Siri、来电横幅、切换耳机等打断不一定触发页面隐藏，只能从上下文状态得知。 */
+  private handleStateChange = (): void => {
+    if (this.stalled && document.visibilityState === 'visible') {
+      this.recover();
+      // 留出自动恢复的时间，仍未恢复才提示用户
+      setTimeout(this.checkInterrupted, 600);
+    } else {
+      this.checkInterrupted();
     }
+  };
+
+  private checkInterrupted = (): void => {
+    if (this.stalled === this.interrupted) return;
+    this.interrupted = this.stalled;
+    this.callbacks.onInterrupted(this.interrupted);
   };
 
   private handleVisibility = (): void => {
     if (document.visibilityState !== 'visible') return;
     this.recover();
+    setTimeout(this.checkInterrupted, 600);
     void this.wakeLock.acquire();
   };
 }

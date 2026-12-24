@@ -41,9 +41,12 @@ function BeatPad({ index, state }: { index: number; state: BeatState }) {
           className={cx('hit absolute inset-0', silent ? 'bg-alarm/30' : state === 'accent' ? 'bg-[#ffe0a0]' : 'bg-[#a8f5cf]')}
         />
       )}
-      <span className="absolute inset-x-0 top-1.5 flex flex-col items-center leading-tight text-ink [text-shadow:0_1px_2px_rgb(0_0_0/0.7)]">
-        <span className="num text-lg font-bold">{index + 1}</span>
-        <span className="text-[11px]">{look.name}</span>
+      {/* 深色底牌：格子亮起时文字对比度不变 */}
+      <span className="absolute inset-x-0 top-1 flex justify-center">
+        <span className="flex flex-col items-center rounded bg-chassis/80 px-1.5 leading-tight text-ink">
+          <span className="num text-base font-bold">{index + 1}</span>
+          <span className="text-[11px]">{look.name}</span>
+        </span>
       </span>
     </button>
   );

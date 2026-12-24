@@ -1,10 +1,10 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactNode, Ref } from 'react';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 export { cx };
 
 export function Key({
-  children, onClick, active, tone = 'amber', className, label, disabled,
+  children, onClick, active, tone = 'amber', className, label, disabled, ref,
 }: {
   children: ReactNode;
   onClick: () => void;
@@ -13,10 +13,12 @@ export function Key({
   className?: string;
   label?: string;
   disabled?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const on = { amber: 'text-amber', jade: 'text-jade', alarm: 'text-alarm' }[tone];
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onClick}
       aria-label={label}
@@ -50,7 +52,11 @@ export function Switch({
       type="button"
       role="switch"
       aria-checked={on}
-      onClick={onToggle}
+      onClick={(e) => {
+        // 触摸或鼠标操作后交还焦点，踏板的空格仍然控制启停；键盘操作则保留焦点
+        if (e.detail > 0) e.currentTarget.blur();
+        onToggle();
+      }}
       disabled={disabled}
       className="flex min-h-12 w-full items-center justify-between gap-4 py-1.5 text-left disabled:opacity-35"
     >
