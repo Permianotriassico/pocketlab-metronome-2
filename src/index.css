@@ -1,0 +1,142 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-chassis: #17181a;
+  --color-panel: #1f2123;
+  --color-key: #2b2d30;
+  --color-key-hi: #373a3e;
+  --color-line: #3a3d41;
+  --color-ink: #ece9e2;
+  --color-dim: #a3a5a6;
+  --color-amber: #ffb224;
+  --color-jade: #2fcf83;
+  --color-alarm: #ff4256;
+  --font-sans: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --font-mono: 'B612 Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+/* 手机横放：左边读数和走带，右边网格与面板 */
+@custom-variant short (@media (orientation: landscape) and (max-height: 500px) and (min-width: 600px));
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body {
+    @apply bg-chassis text-ink font-sans;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button {
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+  input {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-amber);
+    outline-offset: 2px;
+  }
+}
+
+/* 哑光按键：顶边一线高光，底边压暗 */
+@utility keycap {
+  background: var(--color-key);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 1px 0 rgb(0 0 0 / 0.5);
+  &:active {
+    background: var(--color-key-hi);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4);
+  }
+}
+
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 带小数点或分隔符的数字：等宽字体会把标点撑得太开，只让数字等宽 */
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility scroll-quiet {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+input[type='range'] {
+  --fill: 0%;
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  background: transparent;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--color-amber) var(--fill), #0e0f10 var(--fill));
+}
+input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--color-amber) var(--fill), #0e0f10 var(--fill));
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 28px;
+  margin-top: -11px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #d9d6cf 46%, #17181a 46% 54%, #d9d6cf 54%);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.6);
+}
+input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(to right, #d9d6cf 46%, #17181a 46% 54%, #d9d6cf 54%);
+}
+input[type='range']:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* 每次击发以新 key 重挂元素来重启动画 */
+@keyframes hit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.hit {
+  animation: hit 260ms ease-out forwards;
+}
+.hit-screen {
+  animation: hit 220ms ease-out forwards;
+}
+
+.beat-grid {
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+}
+@media (min-width: 1024px) {
+  .beat-grid {
+    grid-template-columns: repeat(var(--cols-wide), minmax(0, 1fr));
+  }
+}
